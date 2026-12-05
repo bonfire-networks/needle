@@ -92,6 +92,13 @@ defmodule Needle.ChangesetsTest do
   end
 
   describe "put_assoc" do
+    test "accepts a bare schema module as an empty struct of that schema" do
+      cs = Changesets.put_assoc(P, :m, %{value: 123})
+      assert %Changeset{data: %P{}} = cs
+      assert %Changeset{} = m = Changeset.get_change(cs, :m)
+      assert Changeset.get_change(m, :value) == 123
+    end
+
     test "copies the id from the pointable to the mixin over has_one" do
       cs =
         %P{}

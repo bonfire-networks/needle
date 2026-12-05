@@ -120,7 +120,7 @@ defmodule Needle.Changesets do
   end
 
   defp schema_and_changeset(schema) when is_atom(schema) do
-    {schema, Changeset.change(schema)}
+    {schema, Changeset.change(struct(schema))}
   end
 
   defp maybe_put_assoc(
