@@ -655,6 +655,37 @@ defmodule Needle.Migration do
     create_mixin_view(table, view, table_columns(table), mixins)
   end
 
+  @doc """
+  Makes the writable view of `table` right again, whatever state an earlier run left it in: for a migration that changes the table's columns and then needs the view made again, in place of `drop_mixin_view/1`, `flush/0` and `create_mixin_view/4`.
+
+  Any of the mixins' columns still on `table` (a data move that only part ran, or ran for fewer columns) are copied into the mixin (`mixin_copy_sql/2`) and dropped from the table, then the view is dropped if it exists and made again from the table's columns. Where nothing is left to move this is just that drop and create. `mixins` as in `create_mixin_view/4`.
+  """
+  def ensure_mixin_view(table, view, mixins) do
+    mixins = normalise_mixins(mixins)
+
+    # run what the migration queued, so the table's columns are read as they are now
+    flush()
+    # the view selects `t.*`, so it has to go before columns can be dropped from the table
+    drop_mixin_view(view)
+
+    present = table_columns(table)
+
+    for {source, cols, opts} <- mixins do
+      case Enum.filter(cols, &(&1 in present)) do
+        [] ->
+          :ok
+
+        left ->
+          execute(mixin_copy_sql(table, {source, left, opts}))
+          execute(drop_columns_sql(table, left))
+      end
+    end
+
+    flush()
+
+    create_mixin_view(table, view, table_columns(table), mixins)
+  end
+
   @doc "Undoes `move_columns_to_mixins/3`: drops the view, adds the columns back to `table` with the types they have in the mixins, and copies the values back. The mixin rows stay, as other tables may share the mixin."
   def move_columns_from_mixins(table, view, mixins) do
     mixins = normalise_mixins(mixins)
@@ -698,9 +729,9 @@ defmodule Needle.Migration do
     ~s[update #{quote_ident(table)} t set #{sets} from #{quote_ident(source)} m where m."id" = t."id"]
   end
 
-  @doc "SQL dropping `columns` from `table` in one statement."
+  @doc "SQL dropping `columns` from `table` in one statement, skipping any it no longer has."
   def drop_columns_sql(table, columns),
-    do: "alter table #{quote_ident(table)} " <> Enum.map_join(columns, ", ", &"drop column #{quote_ident(&1)}")
+    do: "alter table #{quote_ident(table)} " <> Enum.map_join(columns, ", ", &"drop column if exists #{quote_ident(&1)}")
 
   @doc "SQL adding `{column, sql_type}` columns to `table` in one statement."
   def add_columns_sql(table, columns),

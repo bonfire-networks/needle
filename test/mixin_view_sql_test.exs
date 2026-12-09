@@ -159,7 +159,7 @@ defmodule Needle.MixinViewSqlTest do
 
     test "the moved columns are dropped in one statement" do
       sql = norm(Migration.drop_columns_sql("vf_intent", ["has_beginning", "has_end"]))
-      assert sql == ~s[alter table "vf_intent" drop column "has_beginning", drop column "has_end"]
+      assert sql == ~s[alter table "vf_intent" drop column if exists "has_beginning", drop column if exists "has_end"]
     end
 
     test "the columns are added back with their types" do
