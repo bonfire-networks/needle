@@ -650,7 +650,7 @@ defmodule Needle.Migration do
     for mixin <- mixins, do: execute(mixin_copy_sql(table, mixin))
     execute(drop_columns_sql(table, Enum.flat_map(mixins, fn {_, cols, _} -> cols end)))
     # run the above before reading the table's remaining columns
-    flush()
+    run_queued()
 
     create_mixin_view(table, view, table_columns(table), mixins)
   end
@@ -664,7 +664,7 @@ defmodule Needle.Migration do
     mixins = normalise_mixins(mixins)
 
     # run what the migration queued, so the table's columns are read as they are now
-    flush()
+    run_queued()
     # the view selects `t.*`, so it has to go before columns can be dropped from the table
     drop_mixin_view(view)
 
@@ -681,10 +681,13 @@ defmodule Needle.Migration do
       end
     end
 
-    flush()
+    run_queued()
 
     create_mixin_view(table, view, table_columns(table), mixins)
   end
+
+  # Ecto's `flush/0` is a macro that refuses to run when the module it expands in has no `down/0`, to catch a flush in a `change` being rolled back. Here that module is this one, so it would refuse in every migration's `down`, which `ensure_mixin_view/3` is written for. Its `Runner.flush/0` runs the queued commands in the migration's direction.
+  defp run_queued, do: Ecto.Migration.Runner.flush()
 
   @doc "Undoes `move_columns_to_mixins/3`: drops the view, adds the columns back to `table` with the types they have in the mixins, and copies the values back. The mixin rows stay, as other tables may share the mixin."
   def move_columns_from_mixins(table, view, mixins) do
