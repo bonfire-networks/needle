@@ -1,5 +1,11 @@
 defmodule Needle.Migration.Indexable do
-  @moduledoc "Helpers for creating indexes on pointer fields in migrations."
+  @moduledoc """
+  Helpers for creating indexes on pointer fields in migrations.
+
+  `use` it after `use Ecto.Migration`. Indexes are built `CONCURRENTLY` by default, so it turns off the migration's transaction, and Ecto's migration lock too: by default that lock holds a transaction open, which a concurrent build waits for forever.
+
+  Limits: without the lock, two nodes starting at the same time can both run the same migration, so only use it in migrations that can run twice (eg. `create_if_not_exists`, which the helpers here use).
+  """
 
   import Ecto.Migration
   import Needle.Migration
@@ -10,6 +16,7 @@ defmodule Needle.Migration.Indexable do
       import Needle.Migration
       import Needle.Migration.Indexable
       @disable_ddl_transaction true
+      @disable_migration_lock true
     end
   end
 
